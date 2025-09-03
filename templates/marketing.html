@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Marketing Template Editor</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1, h2 { margin-bottom: 10px; }
+    .controls { margin-bottom: 20px; }
+
+    /* A4 size: approx 794 x 1123px at 96dpi */
+    .template-box {
+      width: 794px;
+      height: 1123px;
+      border: 2px dashed #aaa;
+      position: relative;
+      margin-bottom: 20px;
+      background-size: cover;
+      background-position: center;
+      background-color: white;
+    }
+
+    .draggable, .draggable-text {
+      position: absolute;
+      cursor: move;
+    }
+
+    .draggable-text {
+      padding: 5px 10px;
+      background: rgba(255,255,255,0.6);
+      border: 1px solid #ccc;
+      font-size: 18px;
+    }
+
+    .logo {
+      border: 2px solid #ddd;
+      background-color: #fff;
+    }
+
+    .gallery img {
+      width: 100px;
+      margin: 5px;
+      cursor: pointer;
+    }
+
+    .footer-section {
+      margin-top: 20px;
+      padding: 10px;
+      border-top: 2px solid #aaa;
+      background-color: #f0f0f0;
+    }
+
+    button {
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Marketing Template Editor</h1>
+
+  {% if selected %}
+  <div id="selectedProduct" style="margin-bottom:20px; padding:10px; border:1px solid #ccc;">
+    <h2>Selected Product</h2>
+    <p><strong>{{ selected.item_code }}</strong></p>
+    <img src="{{ selected.image_path }}" alt="{{ selected.item_code }}" style="max-width:200px;">
+    <button onclick="applySessionImage()">Use Product Image as Background</button>
+  </div>
+  {% endif %}
+
+  <!-- Controls -->
+  <div class="controls">
+    <label>Upload Background Image:</label>
+    <input type="file" id="bgInput" accept="image/*"><br><br>
+
+    <label>Choose Background Color:</label>
+    <input type="color" id="bgColor">
+    <button onclick="applyBackgroundColor()">Apply Color</button>
+    <br><br>
+
+    <label>Upload Foreground Images (multiple):</label>
+    <input type="file" id="fgInput" multiple accept="image/*"><br><br>
+
+    <label>Upload Logo:</label>
+    <input type="file" id="logoInput" accept="image/*">
+    <button onclick="uploadLogo()">Add Logo</button>
+  </div>
+
+  <!-- Template Area -->
+  <div id="templateBox" class="template-box"></div>
+
+  <!-- Footer Text Controls -->
+  <div class="footer-section">
+    <h2>Add Footer</h2>
+    <label>Enter Footer Text:</label>
+    <input type="text" id="footerInput" placeholder="Enter footer text here">
+    <button onclick="addFooter()">Add Footer</button>
+  </div>
+
+  <!-- Gallery -->
+  <h2>Product Gallery</h2>
+  <div class="gallery">
+    {% for item in data.data %}
+      <img src="{{ item.image_path }}" alt="{{ item.item_code }}" onclick="addImageToTemplate(this.src)">
+    {% endfor %}
+  </div>
+
+  <!-- Download Buttons -->
+  <div class="footer-section">
+    <button onclick="downloadTemplate()">Download as PNG</button>
+    <button onclick="downloadAsPDF()">Download as PDF (A4)</button>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    const templateBox = document.getElementById('templateBox');
+
+    document.getElementById('bgInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          templateBox.style.backgroundImage = `url(${ev.target.result})`;
+        }
+        reader.readAsDataURL(file);
+      }
+    });
+
+    function applyBackgroundColor() {
+      const color = document.getElementById('bgColor').value;
+      templateBox.style.backgroundColor = color;
+    }
+
+    function applySessionImage() {
+      const backgroundUrl = "{{ selected.image_path }}";
+      templateBox.style.backgroundImage = `url(${backgroundUrl})`;
+    }
+
+    document.getElementById('fgInput').addEventListener('change', function(e) {
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          addImageToTemplate(ev.target.result);
+        }
+        reader.readAsDataURL(file);
+      });
+    });
+
+    function uploadLogo() {
+      const file = document.getElementById('logoInput').files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const logo = document.createElement('img');
+          logo.src = ev.target.result;
+          logo.className = 'draggable logo';
+          logo.style.width = '120px';
+          logo.style.top = '10px';
+          logo.style.left = '10px';
+          makeDraggable(logo);
+          templateBox.appendChild(logo);
+        }
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function addImageToTemplate(src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.className = 'draggable';
+      img.style.width = '100px';
+      img.style.height = '100px';
+      img.style.top = Math.floor(Math.random() * (templateBox.clientHeight - 100)) + 'px';
+      img.style.left = Math.floor(Math.random() * (templateBox.clientWidth - 100)) + 'px';
+      makeDraggable(img);
+      templateBox.appendChild(img);
+    }
+
+    function addFooter() {
+      const footerText = document.getElementById('footerInput').value;
+      if (footerText.trim() === "") return;
+      const footerDiv = document.createElement('div');
+      footerDiv.className = 'draggable-text';
+      footerDiv.textContent = footerText;
+      footerDiv.style.top = (templateBox.clientHeight - 50) + "px";
+      footerDiv.style.left = "10px";
+      makeDraggable(footerDiv);
+      footerDiv.addEventListener('dblclick', function () {
+        const newText = prompt("Edit Footer:", footerDiv.textContent);
+        if (newText !== null) footerDiv.textContent = newText;
+      });
+      templateBox.appendChild(footerDiv);
+    }
+
+    function makeDraggable(el) {
+      el.onmousedown = function(e) {
+        let offsetX = e.clientX - el.offsetLeft;
+        let offsetY = e.clientY - el.offsetTop;
+        function mouseMoveHandler(e) {
+          el.style.left = Math.min(Math.max(0, e.clientX - offsetX), templateBox.clientWidth - el.offsetWidth) + 'px';
+          el.style.top = Math.min(Math.max(0, e.clientY - offsetY), templateBox.clientHeight - el.offsetHeight) + 'px';
+        }
+        function reset() {
+          document.removeEventListener('mousemove', mouseMoveHandler);
+          document.removeEventListener('mouseup', reset);
+        }
+        document.addEventListener('mousemove', mouseMoveHandler);
+        document.addEventListener('mouseup', reset);
+      };
+      el.oncontextmenu = function(e) {
+        e.preventDefault();
+        if (confirm('Are you sure you want to remove this element?')) {
+          el.remove();
+        }
+      };
+    }
+
+    function downloadTemplate() {
+      html2canvas(templateBox).then(canvas => {
+        const link = document.createElement('a');
+        link.download = 'template.png';
+        link.href = canvas.toDataURL();
+        link.click();
+      });
+    }
+
+    // ✅ Download as A4 PDF
+  async function downloadAsPDF() {
+      const canvas = await html2canvas(templateBox, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('p', 'pt', 'a4');
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight);
+      pdf.save('template.pdf');
+    }
+  </script>
+</body>
+</html>
